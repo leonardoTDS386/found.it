@@ -16,3 +16,7 @@ ALGORITMO_JWT = "HS256"
 # Duração dos tokens
 DURACAO_TOKEN_ACESSO = timedelta(minutes=15)
 DURACAO_TOKEN_REFRESH = timedelta(days=7)
+
+# Recuperação de senha: após esse número de respostas erradas, bloqueia por um tempo
+MAX_FALHAS_RECUPERACAO = 5
+BLOQUEIO_RECUPERACAO_SEGUNDOS = 10 * 60

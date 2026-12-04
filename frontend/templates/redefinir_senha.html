@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "_marca.html" import painel_marca %}
+{% from "_mensagens.html" import mensagens %}
+
+{% block title %}Nova senha | Found.it - Sistema de achados e perdidos{% endblock %}
+
+{% block content %}
+{{ mensagens() }}
+<main class="auth-page">
+
+    <!-- Painel da marca (compartilhado, com textos da recuperação de senha) -->
+    {{ painel_marca(
+        titulo=["Esqueceu a senha?", "A gente ajuda você a voltar."],
+        texto="Responda à pergunta de segurança que você escolheu no cadastro e crie uma nova senha.",
+        itens=[
+            ("bi-envelope", "Informe o e-mail da sua conta"),
+            ("bi-question-circle", "Responda à pergunta de segurança"),
+            ("bi-key", "Crie uma nova senha")
+        ]
+    ) }}
+
+    <!-- Passo 2: pergunta de segurança e nova senha -->
+    <section class="auth-form-side">
+        <div class="auth-card">
+
+            <img src="{{ url_for('static', filename='img/logo-icon.png') }}"
+                 alt="" class="auth-card-icon d-lg-none">
+
+            <p class="auth-eyebrow">Found.it - Sistema de achados e perdidos</p>
+            <h2 class="auth-title">Criar nova senha</h2>
+            <p class="auth-subtitle">Conta: <strong>{{ email }}</strong></p>
+
+            <form id="redefinir-form" method="post" action="{{ url_for('redefinir_senha') }}" novalidate>
+                <div class="pergunta-seguranca">
+                    <small>Pergunta de segurança</small>
+                    <strong>{{ pergunta }}</strong>
+                </div>
+
+                <div class="mb-3">
+                    <label for="resposta" class="form-label">Sua resposta</label>
+                    <div class="input-group has-validation">
+                        <span class="input-group-text"><i class="bi bi-key"></i></span>
+                        <input type="text" class="form-control" id="resposta" name="resposta"
+                               placeholder="Resposta que você cadastrou" autocomplete="off"
+                               maxlength="100" required>
+                        <div class="invalid-feedback">Informe a resposta da pergunta.</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="senha" class="form-label">Nova senha</label>
+                    <div class="input-group has-validation">
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" class="form-control" id="senha" name="senha"
+                               placeholder="Mínimo de 8 caracteres, com letras e números"
+                               autocomplete="new-password" minlength="8" required>
+                        <button class="btn btn-toggle-senha" type="button" data-toggle-senha="senha"
+                                aria-label="Mostrar ou ocultar senha">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                        <div class="invalid-feedback">A senha deve ter pelo menos 8 caracteres, com letras e números.</div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="senha2" class="form-label">Repita a nova senha</label>
+                    <div class="input-group has-validation">
+                        <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                        <input type="password" class="form-control" id="senha2" name="senha2"
+                               placeholder="Digite a senha novamente" autocomplete="new-password" required>
+                        <button class="btn btn-toggle-senha" type="button" data-toggle-senha="senha2"
+                                aria-label="Mostrar ou ocultar senha">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                        <div class="invalid-feedback">As senhas não coincidem.</div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100">Alterar senha</button>
+                <p class="form-text text-center mt-2 mb-0">
+                    Depois de várias respostas erradas seguidas, a recuperação é bloqueada por alguns minutos.
+                </p>
+            </form>
+
+            <div class="auth-links">
+                <hr>
+                <a href="{{ url_for('recuperar_senha') }}" class="admin-link">
+                    <i class="bi bi-arrow-left"></i> Usar outro e-mail
+                </a>
+            </div>
+        </div>
+    </section>
+
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        const form = document.getElementById('redefinir-form');
+        const senha = document.getElementById('senha');
+        const senha2 = document.getElementById('senha2');
+
+        // Mesma regra do cadastro: 8+ caracteres, com letras e números
+        function validaSenha() {
+            const forte = senha.value.length >= 8
+                && /[A-Za-z]/.test(senha.value)
+                && /\d/.test(senha.value);
+            senha.setCustomValidity(forte ? '' : 'A senha deve ter pelo menos 8 caracteres, com letras e números.');
+        }
+
+        function validaConfirmacao() {
+            senha2.setCustomValidity(senha2.value === senha.value ? '' : 'As senhas não coincidem.');
+        }
+
+        senha.addEventListener('input', function () { validaSenha(); validaConfirmacao(); });
+        senha2.addEventListener('input', validaConfirmacao);
+        validaSenha();
+        validaConfirmacao();
+
+        // Mostrar / ocultar senha
+        document.querySelectorAll('[data-toggle-senha]').forEach(function (botao) {
+            botao.addEventListener('click', function () {
+                const campo = document.getElementById(botao.dataset.toggleSenha);
+                const mostrando = campo.type === 'text';
+                campo.type = mostrando ? 'password' : 'text';
+                botao.querySelector('i').className = mostrando ? 'bi bi-eye' : 'bi bi-eye-slash';
+            });
+        });
+
+        // Validação no front-end; estando tudo certo, o formulário é enviado ao servidor.
+        form.addEventListener('submit', function (event) {
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                form.classList.add('was-validated');
+                const primeiroInvalido = form.querySelector(':invalid');
+                if (primeiroInvalido) primeiroInvalido.focus();
+            }
+        });
+    })();
+</script>
+{% endblock %}

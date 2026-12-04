@@ -77,6 +77,34 @@ Sistema de achados e perdidos{% endblock %} {% block content %} {{ mensagens()
                         </div>
                     </div>
 
+                    <div class="col-12">
+                        <label for="pergunta_seguranca" class="form-label">Pergunta de segurança</label>
+                        <div class="input-group has-validation">
+                            <span class="input-group-text"><i class="bi bi-question-circle"></i></span>
+                            <select class="form-select" id="pergunta_seguranca" name="pergunta_seguranca" required>
+                                <option value="">Escolha uma pergunta</option>
+                                {% for pergunta in perguntas %}
+                                <option value="{{ pergunta }}" {{ 'selected' if valores.get('pergunta_seguranca') == pergunta }}>{{ pergunta }}</option>
+                                {% endfor %}
+                            </select>
+                            <div class="invalid-feedback">Escolha uma pergunta de segurança.</div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="resposta_seguranca" class="form-label">Resposta da pergunta</label>
+                        <div class="input-group has-validation">
+                            <span class="input-group-text"><i class="bi bi-key"></i></span>
+                            <input type="text" class="form-control" id="resposta_seguranca" name="resposta_seguranca"
+                                placeholder="Sua resposta" autocomplete="off" minlength="2" maxlength="100" required />
+                            <div class="invalid-feedback">Informe a resposta (mínimo de 2 caracteres).</div>
+                        </div>
+                        <p class="form-text mb-0">
+                            Você vai usar essa pergunta para recuperar a senha caso a esqueça.
+                            Maiúsculas e acentos não fazem diferença na resposta.
+                        </p>
+                    </div>
+
                                         <div class="col-md-6">
                         <label for="senha" class="form-label">Senha</label>
                         <div class="input-group has-validation">

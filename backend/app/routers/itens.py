@@ -42,6 +42,12 @@ def verificar_permissao_de_alteracao(item: Item, usuario: Usuario) -> None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Itens já entregues não podem ser alterados."
         )
+    # Um item perdido que o administrador marcou como achado passa a ser dele.
+    if item.status == StatusItem.achado and usuario.perfil != Perfil.admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Itens achados só podem ser alterados pelo administrador.",
+        )
 
 
 def _exigir_tipo_existente(tipo_id: int, session: Session) -> None:
@@ -135,6 +141,23 @@ def editar_item(
     campos = dados.model_dump(exclude_unset=True, exclude_none=True)
     if "tipo_id" in campos:
         _exigir_tipo_existente(campos["tipo_id"], session)
+
+    # Mudança de status: só o administrador, e só de perdido para achado.
+    novo_status = campos.pop("status", None)
+    if novo_status is not None and novo_status != item.status:
+        if usuario.perfil != Perfil.admin:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "Só o administrador pode mudar o status do item."
+            )
+        if not (item.status == StatusItem.perdido and novo_status == StatusItem.achado):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Só é possível mudar um item de perdido para achado. "
+                "Para entregar, use a opção de marcar como entregue.",
+            )
+        item.status = StatusItem.achado
+        item.tipo_registro = TipoRegistro.achado
+
     for campo, valor in campos.items():
         setattr(item, campo, valor)
 

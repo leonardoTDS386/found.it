@@ -26,6 +26,19 @@ apague o arquivo `foundit.db`.
 
 No Swagger, use o botão **Authorize** e cole o `access_token`.
 
+## Recuperação de senha
+
+Cada usuário escolhe uma pergunta de segurança (`GET /api/auth/perguntas`) e
+informa a resposta no cadastro. A resposta é guardada com hash Argon2.
+
+1. `POST /api/auth/recuperar/pergunta` com o e-mail devolve a pergunta da conta.
+2. `POST /api/auth/recuperar/redefinir` com e-mail, resposta e nova senha troca a senha.
+
+Depois de 5 respostas erradas seguidas, a conta fica bloqueada por 10 minutos
+(`MAX_FALHAS_RECUPERACAO` e `BLOQUEIO_RECUPERACAO_SEGUNDOS` em `app/config.py`).
+Contas de administrador não usam a recuperação. Na conta de demonstração do
+usuário, a resposta é `rex`.
+
 ## Variáveis de ambiente
 
 | Variável | Para que serve |

@@ -1,7 +1,7 @@
 /* Found.it - Página de busca de itens
  *
- * Por enquanto os itens vêm de um arquivo de exemplo (static/data/itens.json).
- * Quando a API REST estiver pronta, só a função buscarItens() precisa mudar.
+ * Os itens vêm da API REST, pela rota /api/itens do próprio site.
+ * Os resultados aparecem de 10 em 10, com o botão "Mostrar mais".
  */
 (function () {
   "use strict";
@@ -57,6 +57,9 @@
   }
 
   const STATUS = { perdido: "Perdido", achado: "Achado", entregue: "Entregue" };
+
+  // Quantos resultados aparecem de cada vez.
+  const TAMANHO_PAGINA = 10;
 
   // Tipo do objeto (aceita "categoria" para compatibilidade com dados antigos).
   const tipoDoItem = (item) => item.tipo || item.categoria || "Não informado";
@@ -126,7 +129,10 @@
     const cartao = criar("button", "item-card");
     cartao.type = "button";
     cartao.dataset.id = item.id;
-    cartao.setAttribute("aria-label", item.nome + " - ver detalhes");
+    cartao.setAttribute(
+      "aria-label",
+      item.nome + " (" + (STATUS[item.status] || item.status) + ") - ver detalhes",
+    );
 
     const iconeBox = criar("span", "item-card-icon");
     iconeBox.appendChild(icone("bi-box-seam"));
@@ -149,8 +155,16 @@
     tipo.appendChild(criar("span", null, tipoDoItem(item)));
     corpo.appendChild(tipo);
 
+    // Selo com o status (Perdido ou Achado), nas cores do sistema.
+    const selo = criar(
+      "span",
+      "badge badge-status " + item.status,
+      STATUS[item.status] || item.status,
+    );
+
     cartao.appendChild(iconeBox);
     cartao.appendChild(corpo);
+    cartao.appendChild(selo);
     cartao.appendChild(icone("bi-chevron-right item-card-seta"));
     coluna.appendChild(cartao);
     return coluna;
@@ -158,6 +172,8 @@
 
   function mostrarResultados(itens) {
     const total = itens.length;
+    let exibidos = 0;
+
     const titulo = criar(
       "h2",
       "resultados-titulo",
@@ -168,11 +184,43 @@
       "div",
       "row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3",
     );
-    itens.forEach(function (item) {
-      grade.appendChild(criarCartao(item));
-    });
 
-    area.replaceChildren(titulo, grade);
+    // Rodapé com "Mostrando X de Y" e o botão para ver os próximos itens.
+    const rodape = criar("div", "mostrar-mais");
+    const info = criar("p", "mostrar-mais-info");
+    info.setAttribute("aria-live", "polite");
+    const maisBotao = criar("button", "btn btn-outline-primary");
+    maisBotao.type = "button";
+    const maisRotulo = criar("span");
+    maisBotao.appendChild(icone("bi-arrow-down-circle"));
+    maisBotao.appendChild(document.createTextNode(" "));
+    maisBotao.appendChild(maisRotulo);
+    rodape.appendChild(info);
+    rodape.appendChild(maisBotao);
+
+    function mostrarMais() {
+      const inicio = exibidos;
+      itens.slice(inicio, inicio + TAMANHO_PAGINA).forEach(function (item) {
+        grade.appendChild(criarCartao(item));
+      });
+      exibidos = grade.children.length;
+
+      const restantes = total - exibidos;
+      rodape.hidden = restantes <= 0;
+      info.textContent = "Mostrando " + exibidos + " de " + total;
+      maisRotulo.textContent =
+        "Mostrar mais " + Math.min(TAMANHO_PAGINA, restantes);
+
+      // Depois de "Mostrar mais", leva o foco ao primeiro item novo.
+      if (inicio > 0 && grade.children[inicio]) {
+        grade.children[inicio].querySelector(".item-card").focus();
+      }
+    }
+
+    maisBotao.addEventListener("click", mostrarMais);
+
+    area.replaceChildren(titulo, grade, rodape);
+    mostrarMais();
   }
 
   // ---------- Balão de detalhes ----------
@@ -207,6 +255,7 @@
     // Só itens achados podem ter a devolução solicitada.
     itemAberto = item;
     avisoModal.classList.add("d-none");
+    fecharConfirmacao();
     atualizarSolicitacao(item, achado);
 
     modal.show();
@@ -234,6 +283,34 @@
   // Quadro com as instruções de retirada, logo abaixo do aviso do balão.
   const quadroRetirada = criar("div", "retirada-box d-none");
   avisoModal.after(quadroRetirada);
+
+  // Painel "Confirma a solicitação?", dentro do balão (mesmo padrão do "Excluir").
+  const rodapeModal = modalEl.querySelector(".modal-footer");
+  const painelConfirmar = criar("div", "painel-acao");
+  painelConfirmar.hidden = true;
+  painelConfirmar.setAttribute("role", "group");
+  painelConfirmar.setAttribute("aria-label", "Confirmar solicitação de devolução");
+
+  const confirmarTexto = criar("p", "mb-3");
+  const confirmarVoltar = criar("button", "btn btn-outline-primary btn-sm", "Voltar");
+  confirmarVoltar.type = "button";
+  const confirmarSim = criar("button", "btn btn-primary btn-sm");
+  confirmarSim.type = "button";
+  confirmarSim.appendChild(icone("bi-check-circle"));
+  confirmarSim.appendChild(document.createTextNode(" Sim, solicitar"));
+  const confirmarAcoes = criar("div", "d-flex gap-2 justify-content-end");
+  confirmarAcoes.appendChild(confirmarVoltar);
+  confirmarAcoes.appendChild(confirmarSim);
+
+  painelConfirmar.appendChild(criar("h3", null, "Confirmar solicitação?"));
+  painelConfirmar.appendChild(confirmarTexto);
+  painelConfirmar.appendChild(confirmarAcoes);
+  quadroRetirada.after(painelConfirmar);
+
+  function fecharConfirmacao() {
+    painelConfirmar.hidden = true;
+    rodapeModal.hidden = false;
+  }
 
   function linhaRetirada(nomeIcone, rotulo, valor, negrito) {
     const li = criar("li");
@@ -306,19 +383,39 @@
     avisoModal.classList.remove("d-none");
   }
 
-  botaoSolicitar.addEventListener("click", async function () {
+  // 1º passo: o botão só abre a pergunta de confirmação.
+  botaoSolicitar.addEventListener("click", function () {
     if (!itemAberto) return;
-    botaoSolicitar.disabled = true;
     avisoModal.classList.add("d-none");
+    confirmarTexto.replaceChildren(
+      document.createTextNode("Você confirma a solicitação de devolução de "),
+      criar("strong", null, itemAberto.nome),
+      document.createTextNode(
+        "? O pedido ficará registrado para o administrador e você verá como retirar o item.",
+      ),
+    );
+    painelConfirmar.hidden = false;
+    rodapeModal.hidden = true;
+    confirmarSim.focus();
+  });
+
+  confirmarVoltar.addEventListener("click", fecharConfirmacao);
+
+  // 2º passo: só depois do "Sim" o pedido é enviado ao servidor.
+  confirmarSim.addEventListener("click", async function () {
+    if (!itemAberto) return;
+    confirmarSim.disabled = true;
     try {
       const corpo = await chamar("POST", itemAberto.id);
       dadosRetirada = corpo.retirada;
       idsSolicitados.add(itemAberto.id);
+      fecharConfirmacao();
       atualizarSolicitacao(itemAberto, true);
     } catch (erro) {
+      fecharConfirmacao();
       mostrarAvisoModal(erro.message);
     } finally {
-      botaoSolicitar.disabled = false;
+      confirmarSim.disabled = false;
     }
   });
 

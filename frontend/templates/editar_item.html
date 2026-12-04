@@ -94,7 +94,7 @@
 
                 <div class="col-md-6">
                     <label for="local" class="form-label">
-                        {{ 'Local onde foi achado' if item.tipo_registro == 'achado' else 'Local onde foi perdido' }} *
+                        <span id="rotulo-local">{{ 'Local onde foi achado' if item.tipo_registro == 'achado' else 'Local onde foi perdido' }} *</span>
                     </label>
                     <div class="input-group">
                         <span class="input-group-text">
@@ -115,7 +115,7 @@
 
                 <div class="col-md-3">
                     <label for="data" class="form-label">
-                        {{ 'Data em que foi achado' if item.tipo_registro == 'achado' else 'Data da perda' }} *
+                        <span id="rotulo-data">{{ 'Data em que foi achado' if item.tipo_registro == 'achado' else 'Data da perda' }} *</span>
                     </label>
                     <div class="input-group">
                         <span class="input-group-text">
@@ -150,6 +150,27 @@
                         >
                     </div>
                 </div>
+
+                {% if pode_marcar_achado %}
+                <div class="col-12">
+                    <label for="situacao" class="form-label">
+                        Situação do item
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="bi bi-arrow-left-right"></i>
+                        </span>
+                        <select class="form-select" id="situacao" name="situacao">
+                            <option value="perdido" {{ 'selected' if situacao != 'achado' }}>Perdido (o objeto continua sendo procurado)</option>
+                            <option value="achado" {{ 'selected' if situacao == 'achado' }}>Achado (o objeto foi encontrado e está com a empresa)</option>
+                        </select>
+                    </div>
+                    <div class="form-text" id="situacao-dica" hidden>
+                        Ao marcar como achado, atualize o local e a data para onde e quando o
+                        objeto foi encontrado. Depois disso, o dono poderá solicitar a devolução.
+                    </div>
+                </div>
+                {% endif %}
             </div>
 
             <p class="cadastro-legenda">
@@ -175,4 +196,25 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/cadastro_item.js') }}"></script>
+{% if pode_marcar_achado %}
+<script>
+    (function () {
+        const situacao = document.getElementById('situacao');
+        const dica = document.getElementById('situacao-dica');
+        const rotuloLocal = document.getElementById('rotulo-local');
+        const rotuloData = document.getElementById('rotulo-data');
+
+        // Os rótulos acompanham a situação escolhida (perdido ou achado)
+        function atualizar() {
+            const achado = situacao.value === 'achado';
+            dica.hidden = !achado;
+            rotuloLocal.textContent = (achado ? 'Local onde foi achado' : 'Local onde foi perdido') + ' *';
+            rotuloData.textContent = (achado ? 'Data em que foi achado' : 'Data da perda') + ' *';
+        }
+
+        situacao.addEventListener('change', atualizar);
+        atualizar();
+    })();
+</script>
+{% endif %}
 {% endblock %}

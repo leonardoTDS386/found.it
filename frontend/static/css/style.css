@@ -1480,3 +1480,64 @@ a.stat-tile:focus-visible {
   border-color: #f59e0b;
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
 }
+
+
+/* ==========================================================================
+   Busca com selo de status, "Mostrar mais" e recuperação de senha
+   ========================================================================== */
+/* Selo Perdido/Achado nos cartões da busca (as cores vêm de .badge-status) */
+.item-card > .badge-status {
+    flex: 0 0 auto;
+    align-self: flex-start;
+}
+
+/* Botão "Mostrar mais" (busca e históricos) */
+.mostrar-mais {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}
+
+.mostrar-mais[hidden] {
+    display: none;
+}
+
+.mostrar-mais-info {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--fi-muted);
+}
+
+/* Link "Esqueci minha senha" do login */
+.link-esqueci {
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.link-esqueci:hover {
+    text-decoration: underline;
+}
+
+/* Pergunta de segurança exibida na recuperação de senha */
+.pergunta-seguranca {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.9rem;
+    border-left: 4px solid var(--fi-accent);
+    border-radius: var(--bs-border-radius);
+    background: var(--fi-primary-soft);
+    color: var(--fi-primary);
+}
+
+.pergunta-seguranca small {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--fi-accent-text);
+}

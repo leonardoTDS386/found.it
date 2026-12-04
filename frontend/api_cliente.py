@@ -123,3 +123,26 @@ def listar_tipos():
 def cadastrar_usuario(dados):
     """Cria uma conta de usuário (rota pública, sem token)."""
     return _resultado(_enviar("POST", "/api/auth/cadastro", json=dados))
+
+
+def listar_perguntas():
+    """Perguntas de segurança do cadastro (rota pública)."""
+    return _resultado(_enviar("GET", "/api/auth/perguntas"))
+
+
+def buscar_pergunta(email):
+    """Recuperação de senha, passo 1: pergunta de segurança da conta."""
+    return _resultado(
+        _enviar("POST", "/api/auth/recuperar/pergunta", json={"email": email})
+    )
+
+
+def redefinir_senha(email, resposta, nova_senha):
+    """Recuperação de senha, passo 2: confere a resposta e troca a senha."""
+    return _resultado(
+        _enviar(
+            "POST",
+            "/api/auth/recuperar/redefinir",
+            json={"email": email, "resposta": resposta, "nova_senha": nova_senha},
+        )
+    )

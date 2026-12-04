@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+import unicodedata
 from datetime import datetime, timezone
 
 import jwt
@@ -18,6 +19,20 @@ def hash_senha(senha: str) -> str:
 
 def verificar_senha(senha: str, senha_hash: str) -> bool:
     return _hasher.verify(senha, senha_hash)
+
+
+def normalizar_resposta(texto: str) -> str:
+    """Ignora maiúsculas, acentos e espaços repetidos ('  Rex ' == 'rex')."""
+    sem_acento = unicodedata.normalize("NFD", texto).encode("ascii", "ignore").decode()
+    return " ".join(sem_acento.lower().split())
+
+
+def hash_resposta(resposta: str) -> str:
+    return _hasher.hash(normalizar_resposta(resposta))
+
+
+def verificar_resposta(resposta: str, resposta_hash: str) -> bool:
+    return _hasher.verify(normalizar_resposta(resposta), resposta_hash)
 
 
 def agora_utc() -> datetime:

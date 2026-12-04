@@ -31,6 +31,12 @@ class Usuario(UsuarioBase, table=True):
     perfil: Perfil = Field(default=Perfil.usuario)
     criado_em: date = Field(default_factory=date.today)
 
+    # Recuperação de senha por pergunta de segurança
+    pergunta_seguranca: str | None = Field(default=None, max_length=120)
+    resposta_seguranca_hash: str | None = Field(default=None)   # hash Argon2, nunca o texto
+    recuperacao_falhas: int = Field(default=0)                  # respostas erradas seguidas
+    recuperacao_bloqueio_ate: int = Field(default=0)            # instante (segundos) até o fim do bloqueio
+
     itens: list["Item"] = Relationship(back_populates="usuario")
     tokens: list["TokenRefresh"] = Relationship(
         back_populates="usuario", cascade_delete=True

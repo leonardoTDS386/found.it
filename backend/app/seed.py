@@ -6,7 +6,8 @@ from sqlmodel import Session, select
 
 from app.database import engine
 from app.models import Item, Perfil, StatusItem, Tipo, TipoRegistro, Usuario
-from app.security import hash_senha
+from app.perguntas import PERGUNTAS_SEGURANCA
+from app.security import hash_resposta, hash_senha
 
 TIPOS_INICIAIS = [
     "Acessório", "Eletrônico", "Documento",
@@ -21,6 +22,12 @@ CONTAS_INICIAIS = [
     ("Administrador Found.it", EMAIL_ADMIN, "admin123", Perfil.admin),
     ("Leonardo Vínicius", EMAIL_USUARIO, "123456", Perfil.usuario),
 ]
+
+# PROVISÓRIO: pergunta e resposta da conta de demonstração do usuário
+# (para testar "Esqueci minha senha"). O administrador não usa recuperação.
+RECUPERACAO_DEMO = {
+    EMAIL_USUARIO: (PERGUNTAS_SEGURANCA[0], "rex"),
+}
 
 
 def _demo(nome, descricao, tipo, local, data, horario, registro,
@@ -96,6 +103,15 @@ def popular_banco():
                 session.add(
                     Usuario(nome=nome, email=email, senha_hash=hash_senha(senha), perfil=perfil)
                 )
+        session.commit()
+
+        # Também vale para bancos antigos, cujas contas ainda não tinham pergunta.
+        for email, (pergunta, resposta) in RECUPERACAO_DEMO.items():
+            usuario = session.exec(select(Usuario).where(Usuario.email == email)).first()
+            if usuario and not usuario.pergunta_seguranca:
+                usuario.pergunta_seguranca = pergunta
+                usuario.resposta_seguranca_hash = hash_resposta(resposta)
+                session.add(usuario)
         session.commit()
 
         _popular_itens(session)

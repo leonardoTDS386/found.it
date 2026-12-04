@@ -1,4 +1,5 @@
 /* Found.it - Históricos (usuário e administrador)
+ * - Mostra os registros de 10 em 10, com o botão "Mostrar mais".
  * - Filtra os registros por status (só existe no histórico do administrador).
  * - Abre o balão com os detalhes e as ações (editar, excluir, marcar como entregue).
  * Os dados vêm do JSON embutido na página (#historico-dados).
@@ -15,33 +16,79 @@
     return dia + "/" + mes + "/" + ano;
   }
 
-  // ---------- Filtros ----------
+  // ---------- Filtros e paginação (10 em 10) ----------
+  const TAMANHO_PAGINA = 10;
+
   const botoes = document.querySelectorAll("[data-filtro]");
   const registros = document.querySelectorAll(".historico-card");
   const contador = document.getElementById("historico-contador");
   const vazio = document.getElementById("historico-filtro-vazio");
+  const maisCaixa = document.getElementById("mostrar-mais");
+  const maisInfo = document.getElementById("mostrar-mais-info");
+  const maisBotao = document.getElementById("mostrar-mais-botao");
+  const maisRotulo = document.getElementById("mostrar-mais-rotulo");
 
   let filtroAtual = "todos";
+  let limite = TAMANHO_PAGINA; // quantos registros do filtro atual aparecem
 
-  function aplicar(filtro) {
+  function passaNoFiltro(registro, filtro) {
+    if (filtro === "todos") return true;
+    if (filtro === "solicitado") return registro.dataset.solicitado === "sim";
+    return registro.dataset.status === filtro;
+  }
+
+  // Mostra só os primeiros "limite" registros que combinam com o filtro.
+  function atualizar() {
+    let combinam = 0;
     let visiveis = 0;
-    filtroAtual = filtro;
     registros.forEach(function (registro) {
-            const mostrar =
-        filtro === "todos" ||
-        (filtro === "solicitado"
-          ? registro.dataset.solicitado === "sim"
-          : registro.dataset.status === filtro);
-      registro.hidden = !mostrar;
-      if (mostrar) visiveis += 1;
+      if (!passaNoFiltro(registro, filtroAtual)) {
+        registro.hidden = true;
+        return;
+      }
+      combinam += 1;
+      registro.hidden = combinam > limite;
+      if (!registro.hidden) visiveis += 1;
     });
+
     botoes.forEach(function (botao) {
-      const ativo = botao.dataset.filtro === filtro;
+      const ativo = botao.dataset.filtro === filtroAtual;
       botao.classList.toggle("ativo", ativo);
       botao.setAttribute("aria-pressed", String(ativo));
     });
-    contador.textContent = visiveis + (visiveis === 1 ? " registro" : " registros");
-    if (vazio) vazio.hidden = visiveis !== 0;
+
+    if (contador) {
+      contador.textContent = combinam + (combinam === 1 ? " registro" : " registros");
+    }
+    if (vazio) vazio.hidden = combinam !== 0;
+
+    if (maisCaixa) {
+      const restantes = combinam - visiveis;
+      maisCaixa.hidden = restantes <= 0;
+      if (restantes > 0) {
+        maisInfo.textContent = "Mostrando " + visiveis + " de " + combinam;
+        maisRotulo.textContent = "Mostrar mais " + Math.min(TAMANHO_PAGINA, restantes);
+      }
+    }
+  }
+
+  // Trocar de filtro volta para a primeira página.
+  function aplicar(filtro) {
+    filtroAtual = filtro;
+    limite = TAMANHO_PAGINA;
+    atualizar();
+  }
+
+  if (maisBotao) {
+    maisBotao.addEventListener("click", function () {
+      const primeiroNovo = Array.prototype.filter
+        .call(registros, function (registro) {
+          return passaNoFiltro(registro, filtroAtual);
+        })[limite];
+      limite += TAMANHO_PAGINA;
+      atualizar();
+      if (primeiroNovo) primeiroNovo.focus(); // leva o foco ao primeiro item novo
+    });
   }
 
   if (botoes.length && contador) {
@@ -57,6 +104,7 @@
       aplicar(pedido);
     }
   }
+  atualizar();
 
   // ---------- Balão de detalhes ----------
   const modalEl = document.getElementById("item-modal");
@@ -135,7 +183,7 @@
     const numero = document.querySelector('[data-filtro="solicitado"] span');
     if (numero) numero.textContent = total;
 
-    if (botoes.length && contador) aplicar(filtroAtual);
+    atualizar();
   }
 
   if (caixaSolicitacoes) {
@@ -235,11 +283,17 @@
     modalEl.querySelectorAll(".grupo-entregue").forEach(function (el) {
       el.hidden = !entregue;
     });
-    $("modal-bloqueado").hidden = !entregue;
-    acoes.hidden = entregue;
+    // Entregue: ninguém altera. Achado: só o administrador (o usuário vê o aviso).
+    const bloqueado = entregue || (!admin && item.status === "achado");
+    $("modal-bloqueado-texto").textContent = entregue
+      ? "Itens já entregues não podem ser editados nem excluídos."
+      : "Seu item foi encontrado! Procure por ele na busca e solicite a devolução. " +
+        "Itens achados só podem ser alterados pelo administrador.";
+    $("modal-bloqueado").hidden = !bloqueado;
+    acoes.hidden = bloqueado;
 
     fecharPaineis();
-    acoes.hidden = entregue;
+    acoes.hidden = bloqueado;
 
     $("acao-editar").href = urlDe(modalEl.dataset.urlEditar, item.id);
     painelExcluir.action = urlDe(modalEl.dataset.urlExcluir, item.id);

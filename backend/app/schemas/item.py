@@ -33,6 +33,8 @@ class ItemUpdate(SQLModel):
     data: date | None = None
     horario: time | None = None
     tipo_id: int | None = None
+    # Só o administrador usa, e só para mudar um item de perdido para achado.
+    status: StatusItem | None = None
 
     @field_validator("data")
     @classmethod

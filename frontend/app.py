@@ -226,8 +226,9 @@ def login():
 
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
+    perguntas = api_cliente.listar_perguntas()
     if request.method == "POST":
-        erros = validar_cadastro(request.form)
+        erros = validar_cadastro(request.form, perguntas)
         if not erros:
             try:
                 api_cliente.cadastrar_usuario(dados_do_cadastro(request.form))
@@ -239,12 +240,87 @@ def cadastro():
         if erros:
             for mensagem in erros:
                 flash(mensagem, "erro")
-            return render_template("cadastro.html", valores=request.form), 400
+            return (
+                render_template(
+                    "cadastro.html", valores=request.form, perguntas=perguntas
+                ),
+                400,
+            )
 
         flash("Cadastro realizado com sucesso! Entre com seu e-mail e senha.", "sucesso")
         return redirect(url_for("login"))
 
-    return render_template("cadastro.html", valores={})
+    return render_template("cadastro.html", valores={}, perguntas=perguntas)
+
+
+@app.route("/recuperar-senha", methods=["GET", "POST"])
+def recuperar_senha():
+    """Recuperação de senha, passo 1: informar o e-mail da conta."""
+    email = ""
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 120:
+            flash("Informe um e-mail válido.", "erro")
+        else:
+            try:
+                api_cliente.buscar_pergunta(email)
+            except ApiIndisponivel:
+                flash(MENSAGEM_API_FORA, "erro")
+                return render_template("recuperar_senha.html", email=email), 503
+            except ErroApi as erro:
+                flash(erro.mensagem, "erro")
+            else:
+                session["recuperar_email"] = email
+                return redirect(url_for("redefinir_senha"))
+        return render_template("recuperar_senha.html", email=email), 400
+    return render_template("recuperar_senha.html", email=email)
+
+
+@app.route("/recuperar-senha/redefinir", methods=["GET", "POST"])
+def redefinir_senha():
+    """Recuperação de senha, passo 2: responder a pergunta e criar a nova senha."""
+    email = session.get("recuperar_email")
+    if not email:
+        return redirect(url_for("recuperar_senha"))
+
+    try:
+        pergunta = api_cliente.buscar_pergunta(email)["pergunta"]
+    except ApiIndisponivel:
+        raise
+    except ErroApi as erro:
+        session.pop("recuperar_email", None)
+        flash(erro.mensagem, "erro")
+        return redirect(url_for("recuperar_senha"))
+
+    if request.method == "POST":
+        resposta = request.form.get("resposta", "").strip()
+        erros = []
+        if not resposta or len(resposta) > 100:
+            erros.append("Informe a resposta da pergunta de segurança.")
+        erro_senha = erro_de_senha(request.form.get("senha", ""), request.form.get("senha2", ""))
+        if erro_senha:
+            erros.append(erro_senha)
+
+        if not erros:
+            try:
+                api_cliente.redefinir_senha(email, resposta, request.form["senha"])
+            except ApiIndisponivel:
+                erros = [MENSAGEM_API_FORA]
+            except ErroApi as erro:
+                erros = [erro.mensagem]
+            else:
+                session.pop("recuperar_email", None)
+                flash("Senha alterada com sucesso! Entre com a nova senha.", "sucesso")
+                return redirect(url_for("login"))
+
+        for mensagem in erros:
+            flash(mensagem, "erro")
+        return (
+            render_template("redefinir_senha.html", email=email, pergunta=pergunta),
+            400,
+        )
+
+    return render_template("redefinir_senha.html", email=email, pergunta=pergunta)
 
 
 @app.route("/admin/login", methods=["GET", "POST"])
@@ -337,7 +413,21 @@ def cpf_valido(cpf):
     return True
 
 
-def validar_cadastro(form):
+def erro_de_senha(senha, senha2):
+    """Regra de senha do cadastro e da recuperação. Devolve a mensagem de erro ou None."""
+    if (
+        len(senha) < 8
+        or len(senha) > 128
+        or not re.search(r"[A-Za-z]", senha)
+        or not re.search(r"\d", senha)
+    ):
+        return "A senha deve ter pelo menos 8 caracteres, com letras e números."
+    if senha != senha2:
+        return "As senhas não coincidem."
+    return None
+
+
+def validar_cadastro(form, perguntas):
     """Valida o cadastro no servidor. Devolve a lista de erros."""
     erros = []
 
@@ -360,16 +450,16 @@ def validar_cadastro(form):
     if len(endereco) < 10 or len(endereco) > 255:
         erros.append("Informe o endereço completo.")
 
-    senha = form.get("senha", "")
-    if (
-        len(senha) < 8
-        or len(senha) > 128
-        or not re.search(r"[A-Za-z]", senha)
-        or not re.search(r"\d", senha)
-    ):
-        erros.append("A senha deve ter pelo menos 8 caracteres, com letras e números.")
-    elif senha != form.get("senha2", ""):
-        erros.append("As senhas não coincidem.")
+    erro_senha = erro_de_senha(form.get("senha", ""), form.get("senha2", ""))
+    if erro_senha:
+        erros.append(erro_senha)
+
+    if form.get("pergunta_seguranca") not in perguntas:
+        erros.append("Escolha uma pergunta de segurança.")
+
+    resposta = form.get("resposta_seguranca", "").strip()
+    if len(resposta) < 2 or len(resposta) > 100:
+        erros.append("Informe a resposta da pergunta de segurança (de 2 a 100 caracteres).")
 
     if not form.get("consentimento"):
         erros.append("É necessário autorizar o uso dos dados para criar a conta.")
@@ -387,6 +477,8 @@ def dados_do_cadastro(form):
         "telefone": form["telefone"].strip(),
         "endereco": form["endereco"].strip(),
         "senha": form["senha"],
+        "pergunta_seguranca": form["pergunta_seguranca"],
+        "resposta_seguranca": form["resposta_seguranca"].strip(),
     }
 
 
@@ -483,15 +575,23 @@ def _editar_item(item_id, destino, template_voltar):
         return redirect(url_for(destino))
 
     admin = session["perfil"] == "admin"
+    if item["status"] == "achado" and not admin:
+        flash("Itens achados só podem ser alterados pelo administrador.", "erro")
+        return redirect(url_for(destino))
+
+    # O administrador pode mudar um item perdido para achado ao editá-lo.
+    pode_marcar_achado = admin and item["status"] == "perdido"
     acao = url_for("admin_editar_item" if admin else "editar_item", item_id=item_id)
 
-    def mostrar(item_exibido, codigo=200):
+    def mostrar(item_exibido, codigo=200, situacao="perdido"):
         return (
             render_template(
                 "editar_item.html",
                 item=item_exibido,
                 tipos=nomes_dos_tipos(),
                 admin=admin,
+                pode_marcar_achado=pode_marcar_achado,
+                situacao=situacao,
                 acao=acao,
                 voltar=url_for(destino),
             ),
@@ -499,9 +599,15 @@ def _editar_item(item_id, destino, template_voltar):
         )
 
     if request.method == "POST":
-        erros = validar_item(request.form, achado=item["tipo_registro"] == "achado")
+        situacao = request.form.get("situacao", "perdido") if pode_marcar_achado else "perdido"
+        marcar_achado = situacao == "achado"
+        erros = validar_item(
+            request.form, achado=marcar_achado or item["tipo_registro"] == "achado"
+        )
         if not erros:
             dados = dados_do_item(request.form)
+            if marcar_achado:
+                dados["status"] = "achado"
             tipo_id = tipo_id_por_nome(dados.pop("tipo"))
             if tipo_id is None:
                 erros = ["Selecione um tipo de objeto válido."]
@@ -519,9 +625,12 @@ def _editar_item(item_id, destino, template_voltar):
                 flash(mensagem, "erro")
             campos = ("nome", "tipo", "descricao", "local", "data", "horario")
             enviado = {c: request.form.get(c, "") for c in campos}
-            return mostrar({**item, **enviado}, 400)
+            return mostrar({**item, **enviado}, 400, situacao)
 
-        flash("Item atualizado com sucesso!", "sucesso")
+        if marcar_achado:
+            flash("Item atualizado e marcado como achado!", "sucesso")
+        else:
+            flash("Item atualizado com sucesso!", "sucesso")
         return redirect(url_for(destino))
 
     return mostrar(item)

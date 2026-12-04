@@ -47,6 +47,13 @@
             {{ registro(item) }}
             {% endfor %}
         </div>
+        <div class="mostrar-mais" id="mostrar-mais" hidden>
+            <p class="mostrar-mais-info" id="mostrar-mais-info" aria-live="polite"></p>
+            <button type="button" class="btn btn-outline-primary" id="mostrar-mais-botao">
+                <i class="bi bi-arrow-down-circle" aria-hidden="true"></i>
+                <span id="mostrar-mais-rotulo">Mostrar mais</span>
+            </button>
+        </div>
         <div class="estado-vazio" id="historico-filtro-vazio" hidden>
             <i class="bi bi-inbox" aria-hidden="true"></i>
             <h2>Nenhum registro neste filtro</h2>

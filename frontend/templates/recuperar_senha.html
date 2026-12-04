@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_marca.html" import painel_marca %}
+{% from "_mensagens.html" import mensagens %}
+
+{% block title %}Recuperar senha | Found.it - Sistema de achados e perdidos{% endblock %}
+
+{% block content %}
+{{ mensagens() }}
+<main class="auth-page">
+
+    <!-- Painel da marca (compartilhado, com textos da recuperação de senha) -->
+    {{ painel_marca(
+        titulo=["Esqueceu a senha?", "A gente ajuda você a voltar."],
+        texto="Responda à pergunta de segurança que você escolheu no cadastro e crie uma nova senha.",
+        itens=[
+            ("bi-envelope", "Informe o e-mail da sua conta"),
+            ("bi-question-circle", "Responda à pergunta de segurança"),
+            ("bi-key", "Crie uma nova senha")
+        ]
+    ) }}
+
+    <!-- Passo 1: e-mail da conta -->
+    <section class="auth-form-side">
+        <div class="auth-card">
+
+            <img src="{{ url_for('static', filename='img/logo-icon.png') }}"
+                 alt="" class="auth-card-icon d-lg-none">
+
+            <p class="auth-eyebrow">Found.it - Sistema de achados e perdidos</p>
+            <h2 class="auth-title">Recuperar senha</h2>
+            <p class="auth-subtitle">Informe o e-mail da sua conta para continuar.</p>
+
+            <form id="recuperar-form" method="post" action="{{ url_for('recuperar_senha') }}" novalidate>
+                <div class="mb-4">
+                    <label for="email" class="form-label">E-mail</label>
+                    <div class="input-group has-validation">
+                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                        <input type="email" class="form-control" id="email" name="email"
+                               placeholder="voce@exemplo.com" autocomplete="email"
+                               value="{{ email or '' }}" required>
+                        <div class="invalid-feedback">Informe um e-mail válido.</div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100">Continuar</button>
+            </form>
+
+            <div class="auth-links">
+                <hr>
+                <a href="{{ url_for('login') }}" class="admin-link">
+                    <i class="bi bi-arrow-left"></i> Voltar ao login
+                </a>
+            </div>
+        </div>
+    </section>
+
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        const form = document.getElementById('recuperar-form');
+
+        // Validação no front-end; estando tudo certo, o formulário é enviado ao servidor.
+        form.addEventListener('submit', function (event) {
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                form.classList.add('was-validated');
+            }
+        });
+    })();
+</script>
+{% endblock %}
