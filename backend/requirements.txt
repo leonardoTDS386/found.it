@@ -1,4 +1,4 @@
-fastapi>=0.110
+fastapi==0.116.1
 uvicorn[standard]>=0.29
 sqlmodel>=0.0.16
 pyjwt>=2.8
